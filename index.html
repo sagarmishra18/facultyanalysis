@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FPMS - Faculty Performance Management System</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="style.css" rel="stylesheet">
+</head>
+<body>
+  <div class="login-page">
+    <div class="login-card">
+      <div class="login-header">
+        <i class="bi bi-mortarboard fs-1 mb-2 d-block"></i>
+        <h1>FPMS</h1>
+        <p>Faculty Performance Management System</p>
+      </div>
+      <div class="login-body">
+        <ul class="nav nav-tabs role-tabs mb-4" role="tablist">
+          <li class="nav-item flex-fill"><button class="nav-link active w-100" data-bs-toggle="tab" data-bs-target="#facultyTab">Faculty Login</button></li>
+          <li class="nav-item flex-fill"><button class="nav-link w-100" data-bs-toggle="tab" data-bs-target="#hodTab">HoD Login</button></li>
+        </ul>
+        <div class="tab-content">
+          <div class="tab-pane fade show active" id="facultyTab">
+            <form id="facultyLoginForm">
+              <div class="mb-3">
+                <label class="form-label">Email</label>
+                <input type="email" class="form-control" id="facultyEmail" value="faculty@demo.com" required>
+              </div>
+              <div class="mb-3">
+                <label class="form-label">Password</label>
+                <input type="password" class="form-control" id="facultyPassword" value="faculty123" required>
+              </div>
+              <button type="submit" class="btn btn-primary w-100"><i class="bi bi-box-arrow-in-right me-2"></i>Login as Faculty</button>
+              <div class="demo-creds"><i class="bi bi-info-circle me-1"></i> Demo: faculty@demo.com / faculty123</div>
+            </form>
+          </div>
+          <div class="tab-pane fade" id="hodTab">
+            <form id="hodLoginForm">
+              <div class="mb-3">
+                <label class="form-label">Email</label>
+                <input type="email" class="form-control" id="hodEmail" value="hod@demo.com" required>
+              </div>
+              <div class="mb-3">
+                <label class="form-label">Password</label>
+                <input type="password" class="form-control" id="hodPassword" value="hod123" required>
+              </div>
+              <button type="submit" class="btn btn-primary w-100"><i class="bi bi-box-arrow-in-right me-2"></i>Login as HoD</button>
+              <div class="demo-creds"><i class="bi bi-info-circle me-1"></i> Demo: hod@demo.com / hod123</div>
+            </form>
+          </div>
+        </div>
+        <div id="loginError" class="alert alert-danger mt-3 d-none"></div>
+      </div>
+    </div>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="data.js"></script>
+  <script src="storage.js"></script>
+  <script src="script.js"></script>
+  <script>
+    const session = Storage.getSession();
+    if (session) window.location.href = session.role === 'hod' ? 'hod.html' : 'faculty.html';
+
+    document.getElementById('facultyLoginForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const result = FPMS.login(
+        document.getElementById('facultyEmail').value,
+        document.getElementById('facultyPassword').value, 'faculty'
+      );
+      if (result.success) window.location.href = 'faculty.html';
+      else showError(result.message);
+    });
+
+    document.getElementById('hodLoginForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const result = FPMS.login(
+        document.getElementById('hodEmail').value,
+        document.getElementById('hodPassword').value, 'hod'
+      );
+      if (result.success) window.location.href = 'hod.html';
+      else showError(result.message);
+    });
+
+    function showError(msg) {
+      const el = document.getElementById('loginError');
+      el.textContent = msg;
+      el.classList.remove('d-none');
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Performance Appraisal - FPMS</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="style.css" rel="stylesheet">
+</head>
+<body>
+  <div class="app-wrapper" id="appWrapper"></div>
+  <div class="modal fade" id="previewModal" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title">Document Preview</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body" id="previewBody"></div>
+  </div></div></div>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="data.js"></script>
+  <script src="storage.js"></script>
+  <script src="script.js"></script>
+  <script>
+    const session = FPMS.requireAuth(['faculty']);
+    if (!session) throw new Error('Unauthorized');
+
+    const faculty = FPMS.getFaculty(session.facultyId);
+    const activeSession = FPMS.getActiveSession();
+    let appraisal = Storage.getAppraisalByFaculty(session.facultyId, activeSession.id);
+    if (!appraisal) {
+      appraisal = createEmptyAppraisal(session.facultyId, activeSession.id);
+      Storage.saveAppraisal(appraisal);
+    }
+    const editable = FPMS.canFacultyEdit(appraisal);
+    const params = FPMS.getParameters();
+    const erp = Storage.getMasters().erpData[faculty.id] || {};
+
+    FPMS.initLayout('faculty', 'appraisal.html', 'Performance Entry', `Session ${activeSession.name}`);
+
+    function renderERPParams(category) {
+      return params.filter(p => p.category === category && p.erpField).map(p => {
+        const val = appraisal.erpFields?.[p.id]?.value ?? erp[p.erpField] ?? 0;
+        return `<div class="col-md-6"><div class="erp-field"><i class="bi bi-lock lock-icon"></i>
+          <label>${p.name}</label><div class="erp-value">${val}${p.erpField === 'passPercentage' || p.erpField === 'erpLmsUsage' ? '%' : ''}</div>
+          <small class="text-muted">Max Marks: ${p.maxMarks} — scored by HoD</small></div></div>`;
+      }).join('');
+    }
+
+    function renderFacultyParams(category, partKey) {
+      return params.filter(p => p.category === category && !p.erpField).map(p => {
+        const field = appraisal[partKey]?.facultyFields?.[p.id] || { value: '', remarks: '' };
+        return `<div class="param-row"><div class="row align-items-center">
+          <div class="col-md-5"><strong>${p.name}</strong><br><small class="text-muted">Max Marks: ${p.maxMarks}</small></div>
+          <div class="col-md-7"><textarea class="form-control ${!editable ? 'form-readonly' : ''}" rows="2"
+            data-part="${partKey}" data-param="${p.id}" data-field="value" ${!editable ? 'readonly' : ''}
+            placeholder="Describe your performance...">${field.value || ''}</textarea></div>
+        </div></div>`;
+      }).join('');
+    }
+
+    const scoreDisplay = FPMS.formatScoreDisplay(appraisal);
+
+    document.getElementById('pageContent').innerHTML = `
+      <div class="row g-4">
+        <div class="col-lg-8">
+          ${!editable ? `<div class="alert alert-warning"><i class="bi bi-lock me-2"></i>Appraisal is ${appraisal.status === 'approved' ? 'approved' : 'under review'}. Editing is disabled.${appraisal.status === 'returned' ? ' HoD has returned it — you can edit now.' : ''}</div>` : ''}
+          ${appraisal.status === 'returned' ? `<div class="alert alert-danger"><strong>Return Reason:</strong> ${appraisal.returnReason || appraisal.hodRemarks}</div>` : ''}
+
+          <div class="mb-3">${FPMS.renderWorkflow(appraisal.status)}</div>
+
+          <!-- Part A -->
+          <div class="part-section">
+            <div class="part-header">Part A — Teaching & Learning</div>
+            <div class="part-body">
+              <div class="row g-3 mb-3">
+                <div class="col-md-6"><label class="form-label">Courses Handled</label>
+                  <input type="text" class="form-control part-field" data-part="partA" data-field="coursesHandled" value="${appraisal.partA?.coursesHandled || ''}" ${!editable ? 'readonly' : ''}></div>
+                <div class="col-md-6"><label class="form-label">Teaching Hours / Week</label>
+                  <input type="text" class="form-control part-field" data-part="partA" data-field="teachingHours" value="${appraisal.partA?.teachingHours || ''}" ${!editable ? 'readonly' : ''}></div>
+              </div>
+              ${renderFacultyParams('A', 'partA')}
+              <div class="row g-3 mt-2">${renderERPParams('A')}</div>
+            </div>
+          </div>
+
+          <!-- Part B -->
+          <div class="part-section">
+            <div class="part-header">Part B — Research & Development</div>
+            <div class="part-body">
+              <div class="row g-3 mb-3">
+                <div class="col-md-4"><label class="form-label">Publications</label>
+                  <textarea class="form-control part-field" data-part="partB" data-field="publications" rows="2" ${!editable ? 'readonly' : ''}>${appraisal.partB?.publications || ''}</textarea></div>
+                <div class="col-md-4"><label class="form-label">Funded Projects</label>
+                  <textarea class="form-control part-field" data-part="partB" data-field="projects" rows="2" ${!editable ? 'readonly' : ''}>${appraisal.partB?.projects || ''}</textarea></div>
+                <div class="col-md-4"><label class="form-label">Patents</label>
+                  <textarea class="form-control part-field" data-part="partB" data-field="patents" rows="2" ${!editable ? 'readonly' : ''}>${appraisal.partB?.patents || ''}</textarea></div>
+              </div>
+              ${renderFacultyParams('B', 'partB')}
+              <div class="row g-3 mt-2">${renderERPParams('B')}</div>
+            </div>
+          </div>
+
+          <!-- Part C -->
+          <div class="part-section">
+            <div class="part-header">Part C — Extension & Administration</div>
+            <div class="part-body">
+              <div class="row g-3 mb-3">
+                <div class="col-md-6"><label class="form-label">Extension Activities</label>
+                  <textarea class="form-control part-field" data-part="partC" data-field="extensionActivities" rows="2" ${!editable ? 'readonly' : ''}>${appraisal.partC?.extensionActivities || ''}</textarea></div>
+                <div class="col-md-6"><label class="form-label">Administrative Duties</label>
+                  <textarea class="form-control part-field" data-part="partC" data-field="adminDuties" rows="2" ${!editable ? 'readonly' : ''}>${appraisal.partC?.adminDuties || ''}</textarea></div>
+              </div>
+              ${renderFacultyParams('C', 'partC')}
+              <div class="row g-3 mt-2">${renderERPParams('C')}</div>
+            </div>
+          </div>
+
+          <!-- Part D -->
+          <div class="part-section">
+            <div class="part-header">Part D — Professional Development</div>
+            <div class="part-body">
+              <div class="row g-3 mb-3">
+                <div class="col-md-4"><label class="form-label">Professional Development</label>
+                  <textarea class="form-control part-field" data-part="partD" data-field="professionalDev" rows="2" ${!editable ? 'readonly' : ''}>${appraisal.partD?.professionalDev || ''}</textarea></div>
+                <div class="col-md-4"><label class="form-label">Self Assessment</label>
+                  <textarea class="form-control part-field" data-part="partD" data-field="selfAssessment" rows="2" ${!editable ? 'readonly' : ''}>${appraisal.partD?.selfAssessment || ''}</textarea></div>
+                <div class="col-md-4"><label class="form-label">Future Goals</label>
+                  <textarea class="form-control part-field" data-part="partD" data-field="goals" rows="2" ${!editable ? 'readonly' : ''}>${appraisal.partD?.goals || ''}</textarea></div>
+              </div>
+              ${renderFacultyParams('D', 'partD')}
+              <div class="row g-3 mt-2">${renderERPParams('D')}</div>
+            </div>
+          </div>
+
+          <!-- Documents -->
+          <div class="part-section" id="documents">
+            <div class="part-header">Supporting Documents</div>
+            <div class="part-body">
+              ${editable ? `<div class="mb-3"><input type="file" class="form-control" id="docUpload" multiple accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
+                <small class="text-muted">Upload certificates, publications, or supporting documents</small></div>` : ''}
+              <div id="docList">${renderDocList()}</div>
+            </div>
+          </div>
+
+          <div class="d-flex gap-2 mb-4 no-print">
+            ${editable ? `<button class="btn btn-secondary" onclick="saveDraft()"><i class="bi bi-save me-1"></i>Save Draft</button>
+              <button class="btn btn-primary" onclick="submitAppraisal()"><i class="bi bi-send me-1"></i>Submit Appraisal</button>` : ''}
+            <button class="btn btn-outline-primary" onclick="previewAppraisal()"><i class="bi bi-eye me-1"></i>Preview</button>
+            <a href="report.html" class="btn btn-outline-success"><i class="bi bi-file-pdf me-1"></i>View Report</a>
+          </div>
+        </div>
+
+        <div class="col-lg-4">
+          <div class="score-summary">
+            <h6 class="mb-3">Score Summary</h6>
+            <div class="text-center mb-3">
+              <div class="total-score ${scoreDisplay.pending ? 'text-muted' : ''}" id="totalScore" style="${scoreDisplay.pending ? 'font-size:2rem' : ''}">${scoreDisplay.score}</div>
+              <span class="grade-badge ${scoreDisplay.pending ? 'bg-secondary' : 'bg-primary'} text-white" id="gradeBadge">${scoreDisplay.grade}</span>
+              ${scoreDisplay.hint ? `<p class="small text-muted mt-2">${scoreDisplay.hint}</p>` : ''}
+            </div>
+            <div id="categoryBars"></div>
+            <hr>
+            <p class="small text-muted mb-1">Status: ${FPMS.renderStatusBadge(appraisal.status)}</p>
+            <p class="small text-muted">Marks are assigned by HoD after submission.</p>
+          </div>
+        </div>
+      </div>`;
+
+    function renderDocList() {
+      if (!appraisal.documents?.length) return '<p class="text-muted">No documents uploaded yet.</p>';
+      return appraisal.documents.map(d => `<div class="doc-item">
+        <div class="doc-info"><i class="bi bi-file-earmark-text fs-4 text-primary"></i>
+          <div><strong>${d.name}</strong><br><small class="text-muted">${(d.size/1024).toFixed(1)} KB · ${FPMS.formatDate(d.uploadedAt)}</small></div></div>
+        <div><button class="btn btn-sm btn-outline-primary" onclick="previewDoc('${d.id}')"><i class="bi bi-eye"></i></button>
+          ${editable ? `<button class="btn btn-sm btn-outline-danger" onclick="removeDoc('${d.id}')"><i class="bi bi-trash"></i></button>` : ''}</div>
+      </div>`).join('');
+    }
+
+    function collectFormData() {
+      document.querySelectorAll('.part-field').forEach(el => {
+        const part = el.dataset.part;
+        const field = el.dataset.field;
+        if (!appraisal[part]) appraisal[part] = {};
+        appraisal[part][field] = el.value;
+      });
+      document.querySelectorAll('[data-part][data-param]').forEach(el => {
+        const part = el.dataset.part;
+        const param = el.dataset.param;
+        if (!appraisal[part].facultyFields) appraisal[part].facultyFields = {};
+        if (!appraisal[part].facultyFields[param]) appraisal[part].facultyFields[param] = {};
+        appraisal[part].facultyFields[param][el.dataset.field] = el.value;
+      });
+    }
+
+    function updateScoreSummary() {
+      const s = FPMS.formatScoreDisplay(appraisal);
+      document.getElementById('totalScore').textContent = s.score;
+      document.getElementById('gradeBadge').textContent = s.grade;
+    }
+
+    window.saveDraft = function() {
+      collectFormData();
+      FPMS.saveDraft(appraisal);
+      updateScoreSummary();
+    };
+
+    window.submitAppraisal = function() {
+      collectFormData();
+      if (!appraisal.partA?.coursesHandled) { FPMS.showToast('Please fill at least courses handled in Part A', 'warning'); return; }
+      FPMS.submitAppraisal(appraisal);
+      FPMS.showToast('Appraisal submitted successfully!');
+      setTimeout(() => location.reload(), 1000);
+    };
+
+    window.previewAppraisal = function() {
+      collectFormData();
+      const win = window.open('', '_blank');
+      win.document.write(`<html><head><title>Appraisal Preview</title><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"></head>
+        <body class="p-4"><h3>Appraisal Preview - ${faculty.name}</h3>
+        <p><strong>Part A:</strong> ${appraisal.partA?.coursesHandled || '—'} | Hours: ${appraisal.partA?.teachingHours || '—'}</p>
+        <p><strong>Part B:</strong> ${appraisal.partB?.publications || '—'}</p>
+        <p><strong>Part C:</strong> ${appraisal.partC?.extensionActivities || '—'}</p>
+        <p><strong>Part D:</strong> ${appraisal.partD?.selfAssessment || '—'}</p>
+        <p>Documents: ${appraisal.documents?.length || 0}</p></body></html>`);
+      win.document.close();
+    };
+
+    window.previewDoc = function(id) {
+      const doc = appraisal.documents.find(d => d.id === id);
+      if (!doc) return;
+      const body = document.getElementById('previewBody');
+      if (doc.type?.startsWith('image/')) body.innerHTML = `<img src="${doc.data}" class="img-fluid">`;
+      else if (doc.type === 'application/pdf') body.innerHTML = `<embed src="${doc.data}" type="application/pdf" width="100%" height="500px">`;
+      else body.innerHTML = `<p>Preview not available for this file type.</p><a href="${doc.data}" download="${doc.name}" class="btn btn-primary">Download</a>`;
+      new bootstrap.Modal(document.getElementById('previewModal')).show();
+    };
+
+    window.removeDoc = function(id) {
+      appraisal.documents = appraisal.documents.filter(d => d.id !== id);
+      Storage.saveAppraisal(appraisal);
+      document.getElementById('docList').innerHTML = renderDocList();
+    };
+
+    if (editable) {
+      document.getElementById('docUpload')?.addEventListener('change', async e => {
+        for (const file of e.target.files) {
+          await FPMS.addDocument(appraisal, file);
+        }
+        document.getElementById('docList').innerHTML = renderDocList();
+        FPMS.showToast('Document(s) uploaded');
+        e.target.value = '';
+      });
+    }
+
+    // Category progress bars
+    const cats = { A: 'Teaching', B: 'Research', C: 'Extension', D: 'Development' };
+    let barsHtml = '';
+    Object.entries(cats).forEach(([c, label]) => {
+      const catParams = params.filter(p => p.category === c);
+      const max = catParams.reduce((s,p) => s + p.maxMarks, 0);
+      if (appraisal.status !== 'approved') {
+        barsHtml += `<div class="mb-2"><div class="d-flex justify-content-between small"><span>${label}</span><span class="text-muted">Pending</span></div>
+          <div class="progress progress-fpms"><div class="progress-bar bg-secondary" style="width:0%"></div></div></div>`;
+        return;
+      }
+      let earned = 0;
+      catParams.forEach(p => {
+        const m = appraisal.hodMarks?.[p.id];
+        if (m !== undefined && m !== '') earned += parseFloat(m) || 0;
+      });
+      const pct = max ? Math.round(earned/max*100) : 0;
+      barsHtml += `<div class="mb-2"><div class="d-flex justify-content-between small"><span>${label}</span><span>${pct}%</span></div>
+        <div class="progress progress-fpms"><div class="progress-bar" style="width:${pct}%"></div></div></div>`;
+    });
+    document.getElementById('categoryBars').innerHTML = barsHtml;
+  </script>
+</body>
+</html>

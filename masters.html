@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Master Setup - FPMS</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="style.css" rel="stylesheet">
+</head>
+<body>
+  <div class="app-wrapper" id="appWrapper"></div>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="data.js"></script>
+  <script src="storage.js"></script>
+  <script src="script.js"></script>
+  <script>
+    const session = FPMS.requireAuth(['hod']);
+    if (!session) throw new Error('Unauthorized');
+
+    const masters = Storage.getMasters();
+    FPMS.initLayout('hod', 'masters.html', 'Master Setup', 'Configure system masters & ERP data');
+
+    document.getElementById('pageContent').innerHTML = `
+      <ul class="nav nav-tabs mb-4" role="tablist">
+        <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#sessions">Academic Sessions</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#departments">Departments</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#designations">Designations</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#faculty">Faculty Master</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#parameters">Performance Parameters</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#grades">Grade Master</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#erp">ERP Data (Read Only)</button></li>
+      </ul>
+
+      <div class="tab-content">
+        <div class="tab-pane fade show active" id="sessions">
+          <div class="content-card"><div class="card-header d-flex justify-content-between">
+            <span>Academic Session Master</span>
+            <button class="btn btn-sm btn-primary" onclick="addSession()"><i class="bi bi-plus"></i> Add</button>
+          </div><div class="card-body p-0">
+            <table class="table table-fpms master-table mb-0"><thead><tr><th>ID</th><th>Name</th><th>Start</th><th>End</th><th>Active</th><th>Action</th></tr></thead>
+            <tbody>${masters.academicSessions.map((s,i) => `<tr>
+              <td>${s.id}</td><td><input class="form-control form-control-sm" value="${s.name}" onchange="updateMaster('academicSessions',${i},'name',this.value)"></td>
+              <td>${s.startDate}</td><td>${s.endDate}</td>
+              <td><span class="badge bg-${s.active?'success':'secondary'}">${s.active?'Active':'Inactive'}</span></td>
+              <td><button class="btn btn-sm btn-outline-success" onclick="setActiveSession(${i})">Set Active</button></td>
+            </tr>`).join('')}</tbody></table>
+          </div></div>
+        </div>
+
+        <div class="tab-pane fade" id="departments">
+          <div class="content-card"><div class="card-header">Department Master</div><div class="card-body p-0">
+            <table class="table table-fpms mb-0"><thead><tr><th>Code</th><th>Department Name</th></tr></thead>
+            <tbody>${masters.departments.map(d => `<tr><td><span class="badge bg-primary">${d.code}</span></td><td>${d.name}</td></tr>`).join('')}</tbody>
+            </table>
+          </div></div>
+        </div>
+
+        <div class="tab-pane fade" id="designations">
+          <div class="content-card"><div class="card-header">Designation Master</div><div class="card-body p-0">
+            <table class="table table-fpms mb-0"><thead><tr><th>Level</th><th>Designation</th></tr></thead>
+            <tbody>${masters.designations.map(d => `<tr><td>${d.level}</td><td>${d.name}</td></tr>`).join('')}</tbody>
+            </table>
+          </div></div>
+        </div>
+
+        <div class="tab-pane fade" id="faculty">
+          <div class="content-card"><div class="card-header">Faculty Master</div><div class="card-body p-0">
+            <table class="table table-fpms mb-0"><thead><tr><th>ID</th><th>Name</th><th>Employee ID</th><th>Department</th><th>Designation</th><th>Email</th></tr></thead>
+            <tbody>${masters.faculty.map(f => {
+              const dept = masters.departments.find(d => d.id === f.departmentId);
+              const desig = masters.designations.find(d => d.id === f.designationId);
+              return `<tr><td>${f.id}</td><td>${f.name}</td><td>${f.employeeId}</td><td>${dept?.code}</td><td>${desig?.name}</td><td>${f.email}</td></tr>`;
+            }).join('')}</tbody>
+            </table>
+          </div></div>
+        </div>
+
+        <div class="tab-pane fade" id="parameters">
+          <div class="content-card"><div class="card-header">Performance Parameter Master</div><div class="card-body p-0">
+            <table class="table table-fpms mb-0"><thead><tr><th>Cat</th><th>Part</th><th>Parameter</th><th>Max Marks</th><th>Weight</th><th>Editable By</th></tr></thead>
+            <tbody>${masters.performanceParameters.map(p => `<tr>
+              <td><span class="badge bg-primary">${p.category}</span></td><td class="small">${p.part}</td><td>${p.name}</td>
+              <td>${p.maxMarks}</td><td>${p.weight}</td>
+              <td>${p.facultyEditable ? '<span class="badge bg-success">Faculty</span>' : '<span class="badge bg-secondary"><i class="bi bi-lock"></i> ERP</span>'}</td>
+            </tr>`).join('')}</tbody>
+            </table>
+          </div></div>
+        </div>
+
+        <div class="tab-pane fade" id="grades">
+          <div class="content-card"><div class="card-header">Grade Master</div><div class="card-body p-0">
+            <table class="table table-fpms mb-0"><thead><tr><th>Grade</th><th>Min Score</th><th>Max Score</th><th>Description</th></tr></thead>
+            <tbody>${masters.grades.map(g => `<tr><td><span class="badge bg-primary">${g.name}</span></td><td>${g.minScore}%</td><td>${g.maxScore}%</td><td>${g.description}</td></tr>`).join('')}</tbody>
+            </table>
+          </div></div>
+        </div>
+
+        <div class="tab-pane fade" id="erp">
+          <div class="alert alert-info"><i class="bi bi-database-lock me-2"></i>ERP data is auto-synced and read-only. Faculty cannot modify these values.</div>
+          <div class="content-card"><div class="card-header">Auto ERP Data Setup</div><div class="card-body p-0">
+            <table class="table table-fpms mb-0"><thead><tr><th>Faculty</th><th>Pass %</th><th>Feedback</th><th>Seminars</th><th>Eval Activity</th><th>LMS Usage</th><th>Workshops</th><th>Publications</th></tr></thead>
+            <tbody>${masters.faculty.map(f => {
+              const erp = masters.erpData[f.id] || {};
+              return `<tr><td>${f.name}</td>
+                <td><span class="erp-field d-inline-block px-2 py-1">${erp.passPercentage}%</span></td>
+                <td>${erp.studentFeedback}</td><td>${erp.seminarConducted}</td><td>${erp.universityEvaluation}</td>
+                <td>${erp.erpLmsUsage}%</td><td>${erp.workshopAttendance}</td><td>${erp.researchPublicationCount}</td></tr>`;
+            }).join('')}</tbody>
+            </table>
+          </div></div>
+        </div>
+      </div>
+
+      <div class="mt-4 no-print">
+        <button class="btn btn-outline-danger" onclick="if(confirm('Reset all data to defaults?')){Storage.reset();location.reload();}">
+          <i class="bi bi-arrow-counterclockwise me-1"></i>Reset to Default Data
+        </button>
+      </div>`;
+
+    window.updateMaster = function(key, index, field, value) {
+      const m = Storage.getMasters();
+      m[key][index][field] = value;
+      Storage.updateMasters(m);
+      FPMS.showToast('Updated successfully');
+    };
+
+    window.setActiveSession = function(index) {
+      const m = Storage.getMasters();
+      m.academicSessions.forEach((s, i) => s.active = i === index);
+      Storage.updateMasters(m);
+      FPMS.showToast('Active session updated');
+      location.reload();
+    };
+
+    window.addSession = function() {
+      const name = prompt('Session name (e.g. 2025-26):');
+      if (!name) return;
+      const m = Storage.getMasters();
+      const id = 'SES' + Date.now();
+      m.academicSessions.push({ id, name, startDate: '2025-07-01', endDate: '2026-06-30', active: false });
+      Storage.updateMasters(m);
+      location.reload();
+    };
+  </script>
+</body>
+</html>

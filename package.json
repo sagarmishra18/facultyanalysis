@@ -1,0 +1,16 @@
+{
+  "name": "fpms-faculty-analysis",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Faculty Performance Management System",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "serve": "firebase emulators:start --only hosting",
+    "deploy": "firebase deploy --only hosting"
+  },
+  "devDependencies": {
+    "firebase-tools": "^13.35.0"
+  }
+}

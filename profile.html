@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Profile - FPMS</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="style.css" rel="stylesheet">
+</head>
+<body>
+  <div class="app-wrapper" id="appWrapper"></div>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="data.js"></script>
+  <script src="storage.js"></script>
+  <script src="script.js"></script>
+  <script>
+    const session = FPMS.requireAuth(['faculty']);
+    if (!session) throw new Error('Unauthorized');
+
+    const faculty = FPMS.getFaculty(session.facultyId);
+    const dept = FPMS.getDepartment(faculty.departmentId);
+    const desig = FPMS.getDesignation(faculty.designationId);
+    const erp = Storage.getMasters().erpData[faculty.id] || {};
+
+    FPMS.initLayout('faculty', 'profile.html', 'My Profile', 'Read-only faculty information');
+
+    document.getElementById('pageContent').innerHTML = `
+      <div class="alert alert-info no-print"><i class="bi bi-lock me-2"></i>Profile data is fetched from ERP and cannot be edited by faculty.</div>
+      <div class="row g-4">
+        <div class="col-lg-4">
+          <div class="content-card">
+            <div class="card-body text-center py-4">
+              <div class="rounded-circle bg-primary bg-opacity-10 d-inline-flex align-items-center justify-content-center mb-3" style="width:100px;height:100px">
+                <i class="bi bi-person-fill fs-1 text-primary"></i>
+              </div>
+              <h4>${faculty.name}</h4>
+              <p class="text-muted">${desig?.name}</p>
+              <span class="badge bg-primary">${dept?.name}</span>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-8">
+          <div class="content-card">
+            <div class="card-header"><i class="bi bi-person-vcard me-2"></i>Personal Information</div>
+            <div class="card-body">
+              <div class="row g-3">
+                <div class="col-md-6"><label class="form-label text-muted small">Employee ID</label>
+                  <input class="form-control form-readonly" value="${faculty.employeeId}" readonly></div>
+                <div class="col-md-6"><label class="form-label text-muted small">Email</label>
+                  <input class="form-control form-readonly" value="${faculty.email}" readonly></div>
+                <div class="col-md-6"><label class="form-label text-muted small">Phone</label>
+                  <input class="form-control form-readonly" value="${faculty.phone}" readonly></div>
+                <div class="col-md-6"><label class="form-label text-muted small">Joining Date</label>
+                  <input class="form-control form-readonly" value="${FPMS.formatDate(faculty.joiningDate)}" readonly></div>
+                <div class="col-md-6"><label class="form-label text-muted small">Qualification</label>
+                  <input class="form-control form-readonly" value="${faculty.qualification}" readonly></div>
+                <div class="col-md-6"><label class="form-label text-muted small">Specialization</label>
+                  <input class="form-control form-readonly" value="${faculty.specialization}" readonly></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="content-card">
+            <div class="card-header"><i class="bi bi-database-lock me-2"></i>ERP Data (Read Only)</div>
+            <div class="card-body">
+              <div class="row g-3">
+                <div class="col-md-4"><div class="erp-field"><i class="bi bi-lock lock-icon"></i><label>Pass Percentage</label><div class="erp-value">${erp.passPercentage}%</div></div></div>
+                <div class="col-md-4"><div class="erp-field"><i class="bi bi-lock lock-icon"></i><label>Student Feedback</label><div class="erp-value">${erp.studentFeedback} / 5</div></div></div>
+                <div class="col-md-4"><div class="erp-field"><i class="bi bi-lock lock-icon"></i><label>Seminars Conducted</label><div class="erp-value">${erp.seminarConducted}</div></div></div>
+                <div class="col-md-4"><div class="erp-field"><i class="bi bi-lock lock-icon"></i><label>University Evaluation</label><div class="erp-value">${erp.universityEvaluation}</div></div></div>
+                <div class="col-md-4"><div class="erp-field"><i class="bi bi-lock lock-icon"></i><label>ERP/LMS Usage</label><div class="erp-value">${erp.erpLmsUsage}%</div></div></div>
+                <div class="col-md-4"><div class="erp-field"><i class="bi bi-lock lock-icon"></i><label>Workshop Attendance</label><div class="erp-value">${erp.workshopAttendance}</div></div></div>
+                <div class="col-md-4"><div class="erp-field"><i class="bi bi-lock lock-icon"></i><label>Research Publications</label><div class="erp-value">${erp.researchPublicationCount}</div></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>`;
+  </script>
+</body>
+</html>
